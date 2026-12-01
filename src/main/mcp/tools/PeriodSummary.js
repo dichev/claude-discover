@@ -25,7 +25,7 @@ function startsOf({ start, end }, by) {
 // by the hour or the day as there, or by the week or month. A project's subfolders are left out: temp folders run to hundreds.
 export class PeriodSummary extends Tool {
   name = 'period_summary'
-  description = 'Gives what Claude Code used in a period: its cost, tokens and working time (the active stretches, idle gaps left out), potential savings (had cache writes been kept 1h or 5m instead, or the advisor, a second model, not been consulted), the tokens and their cost by kind (input, output, cache writes and reads), then the tokens and cost of each hour, day, week or month and of each project that has any, the projects costliest first. Subagents are counted in. For the sessions behind the figures, pass the same period to list_sessions.'
+  description = 'Gives what Claude Code used in a period: its cost, tokens and working time (the active stretches, idle gaps left out), potential savings (had cache writes been kept 1h or 5m instead, its cache misses not written the context again, or the advisor, a second model, not been consulted), the tokens and their cost by kind (input, output, cache writes and reads), then the tokens and cost of each hour, day, week or month and of each project that has any, the projects costliest first. Subagents are counted in. For the sessions behind the figures, pass the same period to list_sessions.'
   schema = {
     ...periodArgs,
     project: z.string().optional().describe('Counts only the projects holding this text, in any case, in their name as the reply lists them, or in their path.'),
@@ -51,8 +51,10 @@ export class PeriodSummary extends Tool {
       ...spent(totals.totalTokens, totals.cost), workingTime: fromRenderer.fmtDuration(totals.activeMs),
       savings: [
         ...totals.cacheSavings.map(([policy, amount]) => saving(fromRenderer.CACHE_LABELS[policy], amount)),
+        ...totals.cacheMisses ? [saving(fromRenderer.missCount(totals.cacheMisses.count), totals.cacheMisses.lost)] : [],
         ...totals.advisor.cost > 0 ? [saving(`Advisor, ${fromRenderer.plural(totals.advisor.calls, 'call')}`, totals.advisor.cost)] : [],
       ],
+      savingsNote: fromRenderer.notAdditive(totals.cacheSavings.map(([policy]) => policy), totals.cacheMisses),
       cacheHit: totals.cacheHitRatio != null && `${Math.round(totals.cacheHitRatio * 100)}%`,
       mix: fromRenderer.tokenMix(totals).map(m => ({ label: m.label, ...spent(m.tokens, m.cost) })),
       by, times: times.map(b => ({ start: LABEL[by](b.start), ...spent(b.tokens, b.cost) })),

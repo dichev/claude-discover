@@ -15,17 +15,20 @@ export function sumTotals(sessions) {
     acc.cacheCreation += s.tokens.cacheCreation
     acc.cacheCreation1h += s.tokens.cacheCreation1h || 0
     for (const k in s.costByType) acc.costByType[k] = (acc.costByType[k] || 0) + s.costByType[k]
+    acc.cacheMisses.count += s.cacheMisses?.count || 0
+    acc.cacheMisses.lost += s.cacheMisses?.lost || 0
     acc.advisor.calls += s.advisor?.calls || 0
     acc.advisor.cost += s.advisor?.cost || 0
     acc.activeMs += s.activeMs || 0
     return acc
   }, {
     cost: 0, cacheSavings: {}, totalTokens: 0, input: 0, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation1h: 0, activeMs: 0, costByType: {},
-    advisor: { calls: 0, cost: 0 },
+    cacheMisses: { count: 0, lost: 0 }, advisor: { calls: 0, cost: 0 },
   })
   const cacheDenom = t.cacheRead + t.cacheCreation
   t.cacheHitRatio = cacheDenom > 0 ? t.cacheRead / cacheDenom : null
   t.cacheSavings = Object.entries(t.cacheSavings).filter(([, saving]) => saving > T.cacheSaving.min)
+  if (t.cacheMisses.lost <= T.cacheSaving.min) t.cacheMisses = null
   return t
 }
 

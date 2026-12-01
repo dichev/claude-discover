@@ -205,6 +205,69 @@ describe('SessionParser — cache costs', () => {
   it('prices a single call cheapest with 5m', () => {
     expect(costsOf([turn('a1', 0, { write5m: 100_000 })])).toEqual({ '5m': 0.625, '1h': 1 })
   })
+
+  describe('cache misses', () => {
+    // A turn whose prompt follows the reply `after`, as its parentUuid tells
+    const reply = (id, minute, after, usage) => {
+      const [prompt, answer] = turn(id, minute, usage)
+      return [{ ...prompt, parentUuid: after }, { ...answer, parentUuid: prompt.uuid }]
+    }
+    const records = [
+      reply('a1', 0, null, { write5m: 100_000 }),
+      reply('a2', 20, 'a1', { write5m: 100_000 }), // 5m expired: 100K × (6.25 − 0.5)
+      reply('a3', 21, 'a2', { read: 100_000, write5m: 50_000 }), // a large tool result, new tokens only
+      reply('a4', 90, 'a3', { read: 20_000, write1h: 130_000 }), // 1h expired past the system prompt: 130K × (10 − 0.5)
+      { type: 'system', subtype: 'compact_boundary', uuid: 'k', parentUuid: null, timestamp: at(95) },
+      reply('a5', 96, 'k', { read: 20_000, write5m: 30_000 }), // the summary, new
+    ].flat()
+    const missesOf = (records, range = null) => {
+      const parser = new SessionParser({ sessionId: 's1', filePath: 's1.jsonl', pricing, range })
+      for (const r of records) parser.feed(structuredClone(r))
+      return parser.finalize(0).cacheMisses
+    }
+
+    it('counts what each call wrote again of the prefix the call before had cached, at its write rate less the read rate', () => {
+      const misses = missesOf(records)
+      expect(misses.count).toBe(2)
+      expect(misses.lost).toBeCloseTo(0.575 + 1.235, 6)
+    })
+
+    it('tells the first call of a period by the call before it', () => {
+      expect(missesOf(records, { start: Date.parse(at(10)), end: Date.parse(at(30)) })).toMatchObject({ count: 1, lost: expect.closeTo(0.575, 6) })
+    })
+
+    it('tells a call after a rewind by the reply it was rewound to', () => {
+      expect(missesOf([
+        reply('b1', 0, null, { write5m: 10_000 }),
+        reply('b2', 1, 'b1', { read: 10_000, write5m: 5000 }), // 15K cached
+        reply('b3', 2, 'b2', { read: 15_000, write5m: 5000 }),
+        reply('b4', 3, 'b2', { read: 15_000, write5m: 100 }), // rewound to b2, still cached
+        reply('b5', 40, 'b2', { write5m: 15_100 }), // rewound to it again past the 5m: its 15K written again
+      ].flat())).toMatchObject({ count: 1, lost: expect.closeTo(15_000 * 5.75 / 1e6, 6) })
+    })
+
+    it('counts no miss for a model switch, nor after a reply logging no cache tokens', () => {
+      const sonnet = bucket => pricing.costForDelta('claude-sonnet-4-6', bucket)
+      const lost = sonnet({ cacheCreation: 100_000, cacheCreation5m: 100_000 }) - sonnet({ cacheRead: 100_000 })
+      expect(missesOf([
+        reply('c1', 0, null, { write5m: 50_000 }),
+        reply('c2', 1, 'c1', { write5m: 100_000, model: 'claude-sonnet-4-6' }), // the new model's cache, written anew
+        reply('c3', 2, 'c2', { model: '<synthetic>' }), // an API error
+        reply('c4', 20, 'c3', { write5m: 100_000, model: 'claude-sonnet-4-6' }), // 5m expired: c2's 100K written again
+      ].flat())).toMatchObject({ count: 1, lost: expect.closeTo(lost, 6) })
+    })
+
+    it('tells an advisor reply by its first executor call, the one reading what the call before left', () => {
+      const [prompt, answer] = reply('d2', 20, 'd1', { write5m: 103_000 })
+      answer.message.usage = { ...answer.message.usage, cache_read_input_tokens: 101_000, iterations: [
+        { type: 'message', input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 101_000 }, // 5m expired
+        { type: 'advisor_message', model: 'claude-opus-4-7', input_tokens: 0, output_tokens: 100 },
+        { type: 'message', input_tokens: 0, cache_read_input_tokens: 101_000, cache_creation_input_tokens: 2000 },
+      ] }
+      expect(missesOf([reply('d1', 0, null, { write5m: 100_000 }), prompt, answer].flat()))
+        .toMatchObject({ count: 1, lost: expect.closeTo(100_000 * 5.75 / 1e6, 6) })
+    })
+  })
 })
 
 const CURRENT_PATH = path.join(DATA_DIR, 'prices.current.json')

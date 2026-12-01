@@ -2,7 +2,7 @@ import { DollarSign, WandSparkles } from 'lucide-react'
 import { format } from 'date-fns'
 import { fmtDuration, fmtNum, fmtUSD, fmtCompact, fmtToolCalls, plural, tone } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
-import { cacheAdvice, CACHE_LABELS } from '../utils/cacheAdvice.js'
+import { cacheAdvice, missLoss, missTip, notAdditive, CACHE_LABELS } from '../utils/cacheAdvice.js'
 import { contextWindow } from './view/transcript.js'
 import { compactedTokens, contextParts, figuresAt } from './context/contextParts.js'
 import ContextUsage, { ContextFill, ContextInfo } from './context/ContextUsage.jsx'
@@ -10,6 +10,7 @@ import SessionEvents, { EventStep } from './events/SessionEvents.jsx'
 import { eventsAt } from './events/sessionEvents.js'
 import { EXPERIMENT_TIP } from './view/labels.js'
 import AgentOutput from '../agent/AgentOutput.jsx'
+import HelpTip from '../ui/HelpTip.jsx'
 import './SessionSummary.css'
 
 export default function SessionSummary({ meta, items, turns, events, instructions, requestLog, debugLog, agent, at, onJump, granularity = 'day' }) {
@@ -19,6 +20,8 @@ export default function SessionSummary({ meta, items, turns, events, instruction
   const hasServerTools = meta.serverToolUse.webSearch > 0 || meta.serverToolUse.webFetch > 0
   const modelLabel = meta.models.join(', ') || '—'
   const advice = cacheAdvice(meta)
+  const misses = missLoss(meta)
+  const savingsNote = notAdditive([advice?.policy], misses)
   const advisor = meta.advisor
   const ctxLimit = contextWindow(meta.models)
   // Counted in the loaded period's transcript (`turns`, flattened from `items`), like the Conversation view
@@ -82,23 +85,18 @@ export default function SessionSummary({ meta, items, turns, events, instruction
             below={<ContextFill size={point.size} limit={ctxLimit} note={rough ? 'Estimated until the next reply: what the compaction kept plus the System row' : undefined} />}
           />
         </Section>
-        {events.length > 0 && (
-          <Section title="Events" aside={<EventStep earlier={earlier} later={later} onJump={onJump} />}>
-            <SessionEvents events={events} picked={picked} onJump={onJump} />
-          </Section>
-        )}
-        {parts.length > 0 && (
-          <Section title={<span>Context breakdown<ContextInfo /></span>}>
-            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} />
-          </Section>
-        )}
-
-        {(advice || advisor?.cost > 0) && (
-          <Section title="Potential savings">
+        {(advice || misses || advisor?.cost > 0) && (
+          <Section title={<span>Potential savings{savingsNote && <HelpTip tip={savingsNote} />}</span>}>
             {advice && (
               <Field
                 label={<><strong>-{advice.pct.toFixed(0)}% </strong>{CACHE_LABELS[advice.policy]}</>}
                 value={`−${fmtUSD(advice.saving)}`}
+              />
+            )}
+            {misses && (
+              <Field
+                label={<span data-tooltip-content={missTip(misses.count)}><strong>-{misses.pct.toFixed(0)}% </strong>Cache misses</span>}
+                value={`−${fmtUSD(misses.lost)}`}
               />
             )}
             {advisor?.cost > 0 && (
@@ -107,6 +105,16 @@ export default function SessionSummary({ meta, items, turns, events, instruction
                 value={`−${fmtUSD(advisor.cost)}`}
               />
             )}
+          </Section>
+        )}
+        {events.length > 0 && (
+          <Section title="Events" aside={<EventStep earlier={earlier} later={later} onJump={onJump} />}>
+            <SessionEvents events={events} picked={picked} onJump={onJump} />
+          </Section>
+        )}
+        {parts.length > 0 && (
+          <Section title={<span>Context breakdown<ContextInfo /></span>}>
+            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} />
           </Section>
         )}
 

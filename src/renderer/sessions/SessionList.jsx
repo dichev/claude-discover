@@ -1,5 +1,5 @@
 import { Suspense, use, useEffect, useRef, useState } from 'react'
-import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb } from 'lucide-react'
+import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb, History } from 'lucide-react'
 import { fmtCompact, fmtUSD, fmtAgo, tone } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
 import { filterSessions, sortSessions, groupRuns, runSummary, rowLabel, rowTags, projectLabel, modelsLabel, sessionBadges } from './sessionRows.js'
@@ -8,7 +8,7 @@ import { activity, lastChange } from '../utils/activity.js'
 import { useClock } from '../utils/useClock.js'
 import './SessionList.css'
 
-const BADGE_ICONS = { context: Gauge, effort: Brain, fast: Zap, price: DollarSign, advisor: Lightbulb, experiment: FlaskConical, debug: Bug }
+const BADGE_ICONS = { misses: History, context: Gauge, effort: Brain, fast: Zap, price: DollarSign, advisor: Lightbulb, experiment: FlaskConical, debug: Bug }
 
 // Icon (or short text) badge: its tip doubles as its accessible name
 const Badge = ({ className, tip, icon: Icon, text }) => <span className={className} role="img" aria-label={tip} data-tooltip-content={tip}>{text ?? <Icon size={11} />}</span>

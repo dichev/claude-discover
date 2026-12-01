@@ -1,12 +1,14 @@
 import { Fragment, useState } from 'react'
 import { fmtUSD, fmtCompact, fmtDuration, plural } from '../utils/formatting.js'
-import { CACHE_LABELS } from '../utils/cacheAdvice.js'
+import { CACHE_LABELS, missTip, notAdditive } from '../utils/cacheAdvice.js'
 import { sumTotals, tokenMix, groupByProject } from './periodTotals.js'
 import CostBreakdownChart from './CostBreakdownChart.jsx'
+import HelpTip from '../ui/HelpTip.jsx'
 import './PeriodSummary.css'
 
 export default function PeriodSummary({ sessions, dayAnchor, granularity = 'day', expanded }) {
   const totals = sumTotals(sessions)
+  const savingsNote = notAdditive(totals.cacheSavings.map(([policy]) => policy), totals.cacheMisses)
 
   const byProject = groupByProject(sessions)
 
@@ -41,12 +43,20 @@ export default function PeriodSummary({ sessions, dayAnchor, granularity = 'day'
             : <div className="gantt-side-row"><span>Estimated cost</span><b>{fmtUSD(totals.cost)}</b></div>}
           <div className="gantt-side-row"><span>Working time</span><b>{fmtDuration(totals.activeMs)}</b></div>
         </div>
-        {(totals.cacheSavings.length > 0 || totals.advisor.cost > 0) && (
+        {(totals.cacheSavings.length > 0 || totals.cacheMisses || totals.advisor.cost > 0) && (
           <div className="gantt-side-section">
-            <div className="gantt-side-heading">Potential savings</div>
+            <div className="gantt-side-heading">Potential savings{savingsNote && <HelpTip tip={savingsNote} />}</div>
             {totals.cacheSavings.map(([policy, saving]) => (
               <div key={policy} className="gantt-side-row"><span><strong>-{(saving / totals.cost * 100).toFixed(0)}% </strong>{CACHE_LABELS[policy]}</span><b>−{fmtUSD(saving)}</b></div>
             ))}
+            {totals.cacheMisses && (
+              <div className="gantt-side-row">
+                <span data-tooltip-content={missTip(totals.cacheMisses.count)}>
+                  <strong>-{(totals.cacheMisses.lost / totals.cost * 100).toFixed(0)}% </strong>Cache misses
+                </span>
+                <b>−{fmtUSD(totals.cacheMisses.lost)}</b>
+              </div>
+            )}
             {totals.advisor.cost > 0 && (
               <div className="gantt-side-row">
                 <span data-tooltip-content={`${plural(totals.advisor.calls, 'advisor call')}, billed apart on a second model\nTurn it off with /advisor off`}>

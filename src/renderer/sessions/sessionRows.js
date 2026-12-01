@@ -1,6 +1,6 @@
 import { fmtCompact, fmtUSD, plural } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
-import { cacheAdvice, CACHE_LABELS } from '../utils/cacheAdvice.js'
+import { cacheAdvice, missLoss, missCount, notAdditive, CACHE_LABELS } from '../utils/cacheAdvice.js'
 import { parseCommand, EXPERIMENT_TIP } from './view/labels.js'
 import { subagentClusters, isJournal } from '../utils/subagents.js'
 
@@ -69,9 +69,11 @@ export function runSummary(run) {
   const uniq   = key => [...new Set(run.flatMap(c => c[key] ?? []))]
   const any    = key => run.some(c => c[key])
   const caches = run.map(c => c.cacheCosts)
+  const misses = run.map(c => c.cacheMisses ?? {})
   return {
     lastActivityAt: max('lastActivityAt'), totalTokens: sumOf(run, 'totalTokens'), cost: sumOf(run, 'cost'),
     cacheCosts: caches.every(Boolean) ? Object.fromEntries(Object.keys(CACHE_LABELS).map(p => [p, sumOf(caches, p)])) : null,
+    cacheMisses: { count: sumOf(misses, 'count'), lost: sumOf(misses, 'lost') },
     lastContextTokens: max('lastContextTokens'),
     models: uniq('models'), efforts: uniq('efforts'), speed: run.some(c => c.speed === 'fast') ? 'fast' : null,
     fastPricingUnknown: any('fastPricingUnknown'), priceUnknown: any('priceUnknown'), experiment: any('experiment'), debug: any('debug'),
@@ -108,9 +110,12 @@ export const modelsLabel = s => s.models?.length ? `${s.models.map(m => m.replac
 export function sessionBadges(s, run = false) {
   const worst     = run ? 'Largest subagent: ' : ''
   const advice    = cacheAdvice(s)
+  const misses    = missLoss(s)
+  const overlap   = notAdditive([advice?.policy], misses)
   const topEffort = ['max', 'xhigh'].find(e => s.efforts?.includes(e))
   return [
     advice && { key: 'cache', className: 'warn-badge', text: advice.policy, tip: `−${advice.pct.toFixed(0)}% (${fmtUSD(advice.saving)}) ${CACHE_LABELS[advice.policy]}\n${TIPS.cache[advice.policy]}` },
+    misses && { key: 'misses', className: 'warn-badge', tip: `${missCount(misses.count)}: −${misses.pct.toFixed(0)}% (${fmtUSD(misses.lost)}) lost rewriting the context${overlap ? `\n${overlap}` : ''}` },
     s.lastContextTokens > T.context.warn && { key: 'context', className: s.lastContextTokens > T.context.danger ? 'danger-badge' : 'warn-badge', tip: `${worst}Context size: ${fmtCompact(s.lastContextTokens)} tokens\n${TIPS.context}` },
     topEffort && { key: 'effort', className: EFFORT_BADGE[topEffort], tip: `Effort: ${topEffort}\n${TIPS.effort}` },
     s.speed === 'fast' && { key: 'fast', className: `fast-badge ${s.fastPricingUnknown ? 'fast-badge-unknown' : ''}`, tip: s.fastPricingUnknown ? 'Used fast mode — cost is INACCURATE: no fast-mode price multiplier known for this model' : 'Used fast mode (speed: fast)' },

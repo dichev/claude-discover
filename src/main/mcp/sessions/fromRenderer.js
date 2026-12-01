@@ -6,6 +6,6 @@ export { renderTurns, sessionSummary } from '../../../renderer/sessions/Markdown
 export { sessionEvents } from '../../../renderer/sessions/events/sessionEvents.js'
 export { clip } from '../../../renderer/sessions/view/labels.js'
 export { sumTotals, tokenMix, groupByProject, bucketTotals } from '../../../renderer/timeline/periodTotals.js'
-export { CACHE_LABELS } from '../../../renderer/utils/cacheAdvice.js'
+export { CACHE_LABELS, missCount, notAdditive } from '../../../renderer/utils/cacheAdvice.js'
 export { startOfPeriod, addPeriod } from '../../../renderer/utils/period.js'
 export { fmtCompact, fmtUSD, fmtDuration, plural } from '../../../renderer/utils/formatting.js'

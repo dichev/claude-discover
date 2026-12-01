@@ -1,6 +1,7 @@
 import { contextSize } from '../../shared/usage.js'
 import { TOKEN_FIELDS, emptyBucket, addUsage, usageOf } from './usage/buckets.js'
 import { AdvisorUsage } from './usage/AdvisorUsage.js'
+import { CacheMisses } from './usage/CacheMisses.js'
 
 const ACTIVITY_GAP_MS = 5 * 60 * 1000
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000'
@@ -19,14 +20,18 @@ const CACHE_TTL_MS = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
 
 const writeTtl = u => u.cacheCreation1h ? CACHE_TTL_MS['1h'] : u.cacheCreation ? CACHE_TTL_MS['5m'] : null
 
+// Prices a bucket of `call`'s tokens at the rates its whole prompt bills at
+const callPrice = (pricing, { model, fast, usage }) => bucket => pricing.costForDelta(pricing.billedAs(model, usage), bucket, { fast }) || 0
+
 // Reprices each call's prompt under each TTL: a call whose warm/expired outcome a TTL flips reads the
 // previous prompt's prefix (kept warm, unless the context shrank, e.g. compacted) or rewrites it all (expired).
 function promptCosts(calls, pricing) {
   const costs = { '5m': 0, '1h': 0 }
   const prevByModel = new Map() // the cache is per model
   let ttl = writeTtl(calls.find(c => c.usage.cacheCreation)?.usage ?? {}) ?? CACHE_TTL_MS['5m'] // of the cache in use
-  for (const { ts, model, fast, usage: u } of calls) {
-    const price = bucket => pricing.costForDelta(pricing.billedAs(model, bucket), bucket, { fast }) || 0
+  for (const call of calls) {
+    const { ts, model, usage: u } = call
+    const price = callPrice(pricing, call)
     const prefix = u.cacheRead + u.cacheCreation
     const prev = prevByModel.get(model)
     const gap = prev ? ts - prev.ts : Infinity
@@ -39,6 +44,19 @@ function promptCosts(calls, pricing) {
     prevByModel.set(model, { ts, prefix })
   }
   return costs
+}
+
+// A miss lost only the write rate over the read rate: the tokens would have been read anyway
+function missesCost(calls, pricing) {
+  const misses = calls.filter(c => c.missed > 0)
+  const lost = misses.reduce((sum, call) => {
+    const { usage: u, missed } = call
+    const price = callPrice(pricing, call)
+    const share = missed / u.cacheCreation
+    const written = { cacheCreation: missed, cacheCreation5m: u.cacheCreation5m * share, cacheCreation1h: u.cacheCreation1h * share }
+    return sum + price(written) - price({ cacheRead: missed })
+  }, 0)
+  return { count: misses.length, lost }
 }
 
 function extractText(content) {
@@ -134,6 +152,7 @@ export class SessionParser {
     this.appliedById = new Map()
     this.calls = [] // one per API call, holding its final usage, for repricing the cache
     this.advisor = new AdvisorUsage()
+    this.cacheMisses = new CacheMisses() // fed every record, so kept across a branch's reset
     this.branchStarted = false
     this.requested = false // an API request was logged yet
     this.restated = false // a rewind or a compaction since the last request: the next one is logged whole
@@ -179,6 +198,7 @@ export class SessionParser {
       this.requested = true
       this.restated  = false
     }
+    this.cacheMisses.see(obj)
     if (this.range && (ts < this.range.start || ts > this.range.end)) {
       // Nearest activity outside the period on either side — the view marks where the shown part picks up and where it goes on
       if (inherited != null && ts < this.range.start && ts > meta.continuesFrom) meta.continuesFrom = ts
@@ -341,7 +361,7 @@ export class SessionParser {
     if (!this.appliedById.has(msgId)) { // first non-excluded line of this reply — record stream-stable metadata once
       // Timed by the record that sent it: a reply's first line can land minutes later, after the thinking
       const sentAt = this.prevMessage?.type === 'user' ? Math.min(this.prevMessage._ts, obj._ts) : obj._ts
-      this.calls.push({ ts: sentAt, model, fast, usage })
+      this.calls.push({ ts: sentAt, model, fast, usage, missed: this.cacheMisses.of(msgId) })
       meta.lastContextTokens = contextSize(u) // prompt size on this turn; last assistant message wins
       meta.contextCompacted = false
       if (u.service_tier) meta.serviceTier = u.service_tier
@@ -430,6 +450,7 @@ export class SessionParser {
     const prompt = this.pricing ? promptCosts(this.calls, this.pricing) : null
     const fixed = meta.costByType.output + this.advisor.promptCost(this.pricing)
     meta.cacheCosts = prompt && Object.fromEntries(Object.entries(prompt).map(([p, c]) => [p, fixed + c]))
+    meta.cacheMisses = this.pricing ? missesCost(this.calls, this.pricing) : null
     meta.advisor = this.advisor.summary(this.pricing) // also in the totals above
     return meta
   }

@@ -18,6 +18,10 @@ No sessions in this period: pass a wider one{{#project}} or drop `project`{{/pro
 {{#savings}}
 - {{label}}: ({{pct}}%) −{{saving}}
 {{/savings}}
+{{#savingsNote}}
+
+{{savingsNote}}
+{{/savingsNote}}
 {{/savings.length}}
 
 ## Tokens{{#cacheHit}} ({{cacheHit}} cache hit){{/cacheHit}}

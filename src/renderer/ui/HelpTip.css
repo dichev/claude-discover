@@ -1,0 +1,7 @@
+.help-tip {
+  margin-left: 5px;
+  vertical-align: -1px;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  cursor: help;
+}

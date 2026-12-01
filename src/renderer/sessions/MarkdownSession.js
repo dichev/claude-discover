@@ -7,7 +7,7 @@ import { compactedTokens, contextParts, figuresAt } from './context/contextParts
 import { sessionEvents } from './events/sessionEvents.js'
 import { toolSummary, advisorTitle, parseCommand, isClearTurn, instructionTitle, compactTitle, rewindTitle, attachmentView, hasText, safeJson, SIDE_NOTE } from './view/labels.js'
 import { fenced } from '../utils/textBlock.js'
-import { cacheAdvice, CACHE_LABELS } from '../utils/cacheAdvice.js'
+import { cacheAdvice, missLoss, missCount, notAdditive, CACHE_LABELS } from '../utils/cacheAdvice.js'
 
 export const MAX_LINES = 10
 export const MAX_LINE_CHARS = 200
@@ -151,10 +151,14 @@ export function sessionSummary(meta, turns, instructions = {}, { requestLog = nu
   const ctxLimit = contextWindow(meta.models)
   const contextPct = Math.round((point.size / ctxLimit) * 100)
   const advice = cacheAdvice(meta)
+  const misses = missLoss(meta)
   const advisor = meta.advisor
+  const savingsNote = notAdditive([advice?.policy], misses)
   const savings = [
     advice && `- ${CACHE_LABELS[advice.policy]}: (${advice.pct.toFixed(0)}%) −${fmtUSD(advice.saving)}`,
+    misses && `- ${missCount(misses.count)}: (${misses.pct.toFixed(0)}%) −${fmtUSD(misses.lost)}`,
     advisor?.cost > 0 && `- Advisor, ${plural(advisor.calls, 'call')} on ${advisor.models.join(', ')}: (${(advisor.cost / meta.cost * 100).toFixed(0)}%) −${fmtUSD(advisor.cost)}`,
+    savingsNote && `\n${savingsNote}`, // a paragraph of its own, not the last bullet's
   ].filter(Boolean)
   const cacheHitPct = (sofar.cacheHitRatio * 100).toFixed(0)
   const rewinds = turns.filter(t => t.rewind).length
@@ -169,7 +173,10 @@ export function sessionSummary(meta, turns, instructions = {}, { requestLog = nu
 # Summary
 - Estimated cost: ${fmtUSD(sofar.cost)}
 - Total tokens: ${fmtCompact(sofar.totalTokens)}
-- Working time: ${fmtDuration(sofar.activeMs)}${events.length ? `
+- Working time: ${fmtDuration(sofar.activeMs)}${savings.length ? `
+
+## Potential savings
+${savings.join('\n')}` : ''}${events.length ? `
 
 ## Events
 ${events.join('\n')}` : ''}
@@ -178,10 +185,7 @@ ${events.join('\n')}` : ''}
 - ${at == null ? 'Last context size' : 'Context size'}: ${rough ? '~' : ''}${fmtCompact(point.size)} / ${fmtCompact(ctxLimit)} (${contextPct}%${rough ? ', estimated until the next reply' : ''})${breakdown.length ? `
 
 ## Context breakdown
-${breakdown.join('\n')}` : ''}${savings.length ? `
-
-## Potential savings
-${savings.join('\n')}` : ''}
+${breakdown.join('\n')}` : ''}
 
 ## Tokens
 - Input: ${fmtNum(t.input)}
