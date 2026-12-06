@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { classifyRequest, isLoop, splitClaudeMd, reminderView, DEFERRED_INTRO } from './claudeMarkers.js'
+import { classifyRequest, isLoop, splitClaudeMd, splitPromptFiles, reminderView, DEFERRED_INTRO } from './claudeMarkers.js'
 
 const jsonBytes = x => x == null ? 0 : Buffer.byteLength(JSON.stringify(x))
 
@@ -57,7 +57,7 @@ export class RequestParser {
   // (system → tools → messages) — first sight wins
   strips(rec) {
     const files = this.memoryFiles(rec)
-    const found = [this.systemPrompt(rec), ...files.filter(f => f.source === 'system'), ...this.systemTools(rec),
+    const found = [...this.systemPrompt(rec), ...files.filter(f => f.source === 'system'), ...this.systemTools(rec),
       this.deferredStrip(rec), ...files.filter(f => f.source === 'message'), ...this.reminderStrips(rec)]
     return found.filter(f => {
       if (!f || this.seenStrips.has(f.hash)) return false
@@ -101,12 +101,15 @@ export class RequestParser {
   }
 
   // The request's system prompt, from a resolveRefs'd record — a plain string or an array of
-  // text blocks, minus any CLAUDE.md section (those files are strips of their own, see memoryFiles).
+  // text blocks, minus any CLAUDE.md section (those files are strips of their own, see memoryFiles) —
+  // followed by the files an Agent SDK app put in it, as strips of their own too.
   systemPrompt(rec) {
     const sys = rec.request?.system
-    if (sys == null || sys.$ref) return null // absent, or an unresolvable ref (truncated log)
-    const content = typeof sys === 'string' ? splitClaudeMd(sys).rest : sys.map(b => b?.text ?? '').filter(isBilled).map(t => splitClaudeMd(t).rest).join('\n\n')
-    return toStrip(rec, 'system', 'System Prompt', '', content)
+    if (sys == null || sys.$ref) return [] // absent, or an unresolvable ref (truncated log)
+    const parts = texts(sys).filter(isBilled).map(t => splitPromptFiles(splitClaudeMd(t).rest))
+    const files = parts.flatMap(p => p.files).map(f => ({ source: 'system', ...f, hash: contentHash(`${f.file_path}\n${f.content}`) }))
+    const rest  = parts.map(p => p.rest).join('\n\n')
+    return [(rest || !files.length) && toStrip(rec, 'system', 'System Prompt', '', rest), ...files] // not left empty beside the files
   }
 
   // The deferred-tool roster Claude Code announces in the environment block of the first user

@@ -101,6 +101,8 @@ const MEMORY_FILES = { User: ['CLAUDE.md'], Project: ['CLAUDE.md', 'AGENTS.md'],
 // one anchors the start. File bodies may contain their own "# " headings, so the section end is
 // detected only by known-safe boundaries: the next lowerCamelCase reminder key (# userEmail,
 // # gitStatus, …), the reminder's closing IMPORTANT note, or </system-reminder>.
+const HEAD = /^Contents of (.+?) \(([^)]*)\):\r?\n/gm
+
 export function splitClaudeMd(text) {
   const marker = text.match(/\n# claudeMd\r?\n|Codebase and user instructions are shown below\./)
   if (!marker) return splitLateFiles(text)
@@ -109,7 +111,7 @@ export function splitClaudeMd(text) {
     .map(re => text.slice(start).search(re)).filter(i => i !== -1)
   const end = ends.length ? start + Math.min(...ends) : text.length
   const region = text.slice(start, end)
-  const heads = [...region.matchAll(/^Contents of (.+?) \(([^)]*)\):\r?\n/gm)]
+  const heads = [...region.matchAll(HEAD)]
   const files = heads.map((h, i) => {
     const memory_type = MEMORY_LABELS[h[2]] ?? h[2]
     const base = h[1].split(/[\\/]/).pop()
@@ -124,12 +126,25 @@ export function splitClaudeMd(text) {
   return { files: [...files, ...late.files], rest: late.rest }
 }
 
+// An Agent SDK app writing its own system prompt can head its files the way Claude Code does, with no anchor:
+// the first such head starts them, running to the end. They're `inPrompt`, parts of the app's prompt, not memory
+export function splitPromptFiles(text) {
+  const first = text.search(HEAD)
+  if (first === -1) return { files: [], rest: text }
+  const region = text.slice(first)
+  const heads  = [...region.matchAll(HEAD)]
+  const files  = heads.map((h, i) => ({
+    file_path: h[1], memory_type: h[2], content: region.slice(h.index + h[0].length, heads[i + 1]?.index ?? region.length).trim(), inPrompt: true,
+  }))
+  return { files, rest: text.slice(0, first).trimEnd() }
+}
+
 // A file loaded mid-session — a rule once its path scope is reached, a subfolder's CLAUDE.md — is a
 // reminder of its own: no anchor sentence, just the one file under a head with no description.
-// A text can hold several of them, each in its reminder.
+// A text can hold several of them, each in its reminder. A head ending in a (description) is an app's prompt file instead.
 function splitLateFiles(text) {
   const files = []
-  const rest = text.replace(/(^|<system-reminder>\r?\n)Contents of (.+):\r?\n([\s\S]*?)(?=<\/system-reminder>|$)/g, (_, open, file, content) => {
+  const rest = text.replace(/(^|<system-reminder>\r?\n)Contents of (.*[^)]):\r?\n([\s\S]*?)(?=<\/system-reminder>|$)/g, (_, open, file, content) => {
     files.push({ file_path: file, name: file, memory_type: 'On demand', onDemand: true, content: content.trim() })
     return open
   })

@@ -359,6 +359,11 @@ describe('systemGroups', () => {
     expect(group.blocks.map(b => b.type)).toEqual(['instruction', 'attachment'])
   })
 
+  it("lists a file an SDK app put in its own system prompt under the prompt, not the memory files", () => {
+    const found = groups([strip('System Prompt'), strip('board-format.md', { memory_type: 'the board format', inPrompt: true })])
+    expect(found.map(g => [g.key, g.blocks.length, g.title])).toEqual([['prompt', 2, 'System Prompt: 1 file']])
+  })
+
   it('sums what each group costs, an MCP server costing nothing', () => {
     const blocks = [strip('MCP Instructions'), mcp]
     expect(groups(blocks)).toMatchObject([{ key: 'mcp', tokens: countTokens('MCP Instructions text') }])

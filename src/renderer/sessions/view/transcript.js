@@ -373,6 +373,7 @@ const ATTACHMENT_GROUPS = { output_style: 'prompt', output_style_instructions: '
 export const groupOf = b => {
   if (b.type === 'mcp') return 'mcp'
   if (b.type === 'attachment') return ATTACHMENT_GROUPS[b.attachment.type] ?? 'context'
+  if (b.it.inPrompt) return 'prompt'
   return STRIP_GROUPS[b.it.file_path] ?? (b.it.name ? 'memory' : 'context') // only memory files carry a `name`
 }
 

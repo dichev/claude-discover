@@ -249,7 +249,12 @@ const TOOL_KINDS = { 'System Tools': 'system', 'MCP Tools': 'MCP', 'Deferred Too
 
 // The one-line summary of a System row's group; the view titles a group with servers from their statuses instead
 const GROUP_TITLES = {
-  prompt: blocks => blocks.every(b => b.type === 'attachment') ? 'Output style' : blocks.some(b => b.type === 'attachment') ? 'System Prompt (+ output style)' : 'System Prompt',
+  prompt: blocks => {
+    if (blocks.every(b => b.type === 'attachment')) return 'Output style'
+    const files  = blocks.filter(b => b.it?.inPrompt).length // the files an SDK app put in its prompt
+    const prompt = files ? `System Prompt: ${plural(files, 'file')}` : 'System Prompt'
+    return blocks.some(b => b.type === 'attachment') ? `${prompt} (+ output style)` : prompt
+  },
   tools: blocks => {
     const counts = { system: 0, MCP: 0, deferred: 0, changed: 0 }
     for (const b of blocks) {

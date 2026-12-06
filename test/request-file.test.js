@@ -6,7 +6,7 @@ import path from 'node:path'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { RequestFile } from '../src/main/requests/RequestFile.js'
 import { RequestParser } from '../src/main/requests/RequestParser.js'
-import { splitClaudeMd, classifyRequest } from '../src/main/requests/claudeMarkers.js'
+import { splitClaudeMd, splitPromptFiles, classifyRequest } from '../src/main/requests/claudeMarkers.js'
 
 const system = [{ type: 'text', text: 'You are Claude Code' }]
 const userMsg = { role: 'user', content: 'hi' }
@@ -215,6 +215,19 @@ Contents of C:\\Users\\me\\.claude\\projects\\p\\memory\\MEMORY.md (user's auto-
     const api  = late.replace('staff-agents', 'api')
     expect(splitClaudeMd(`${late}\n${api}`).files.map(f => f.file_path)).toEqual([file.file_path, file.file_path.replace('staff-agents', 'api')])
     expect(splitClaudeMd(`${main}\n${late}`).files.map(f => f.memory_type)).toEqual(['Project', 'On demand'])
+  })
+
+})
+
+// An Agent SDK app writing its own system prompt can head a file the way Claude Code does, with no anchor
+describe('splitPromptFiles', () => {
+  it("reads an app's own described file heads, which splitClaudeMd leaves alone", () => {
+    const prompt = 'You are a teacher.\n\nContents of board-format.md (the board format the app renders):\n\n## Output format\n\n# notes\nNDJSON.\n'
+    const { files, rest } = splitPromptFiles(prompt)
+    expect(files).toEqual([{ file_path: 'board-format.md', memory_type: 'the board format the app renders', content: '## Output format\n\n# notes\nNDJSON.', inPrompt: true }])
+    expect(rest).toBe('You are a teacher.')
+    expect(splitClaudeMd(prompt).files).toEqual([]) // a message quoting such a head is not a file
+    expect(splitClaudeMd(prompt.slice(prompt.indexOf('Contents'))).files).toEqual([]) // nor one opening a text block
   })
 })
 
