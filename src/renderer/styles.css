@@ -50,7 +50,7 @@
   font-feature-settings: "cv11", "ss01", "ss03";
 }
 
-/* The period's costliest projects (utils/projectColors.js), alike in the timeline and the session list */
+/* The period's costliest projects (projects/projects.js), alike in the timeline and the session list */
 .project-0 { --project: #f472b6; }
 .project-1 { --project: #a78bfa; }
 .project-2 { --project: #fb923c; }

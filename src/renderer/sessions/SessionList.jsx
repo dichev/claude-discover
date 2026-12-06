@@ -29,12 +29,15 @@ const RowStats = ({ s, sortBy }) => <>
   <span className="session-row-time"><Ago at={s.lastActivityAt} /></span>
 </>
 
-// A row's second line: its project first, so rows of one project read alike, then any tags, then the model(s)
-const SecondLine = ({ s, children }) => <>
-  {s.project && <span className="session-project">{projectLabel(s)}</span>}
-  {children}
-  {s.models?.length > 0 && <span className="session-model">{modelsLabel(s)}</span>}
-</>
+// A row's second line: its project (just the subdir under that project's tab; Temp's mixes projects), then any tags, then the model(s)
+const SecondLine = ({ s, tab, children }) => {
+  const project = s.project === tab ? s.subdir : projectLabel(s)
+  return <>
+    {project && <span className="session-project" style={{ '--chars': project.length }}>{project}</span>}
+    {children}
+    {s.models?.length > 0 && <span className="session-model">{modelsLabel(s)}</span>}
+  </>
+}
 
 // Floats its session to the top of the list, whatever the sort
 const PinButton = ({ pinned, onToggle }) => (
@@ -59,7 +62,8 @@ const Badges = ({ s, run }) => (
   </span>
 )
 
-export default function SessionList({ sessions, projectColors, selectedId, deepLink, onSelect }) {
+// `sessions` are those in the project tab picked atop the window (`shownTab`) already
+export default function SessionList({ sessions, shownTab, projectColors, selectedId, deepLink, onSelect }) {
   const selectedRef             = useRef(null)
   const [sortBy, setSortBy]     = useLocalStorage('session-list.sort', 'time')
   const [filter, setFilter]     = useState('')
@@ -115,7 +119,7 @@ export default function SessionList({ sessions, projectColors, selectedId, deepL
             <Chevron size={14} aria-hidden="true" />
           </span>
           <span className="session-time-bottom">
-            <SecondLine s={{ ...run[0], ...summary }} />
+            <SecondLine s={{ ...run[0], ...summary }} tab={shownTab} />
           </span>
           <Badges s={summary} run />
           <RowStats s={summary} sortBy={sortBy} />
@@ -136,7 +140,7 @@ export default function SessionList({ sessions, projectColors, selectedId, deepL
         </div>
         {!runKey && <PinButton pinned={isPinRow} onToggle={() => { togglePin(s.filePath); onSelect(s.filePath) }} />}
         <div className="session-time-bottom">
-          <SecondLine s={s}>
+          <SecondLine s={s} tab={shownTab}>
             {rowTags(s).map(t => t.text
               ? <span key={t.key} className={t.key} data-tooltip-content={t.tip}>{t.text}</span>
               : <span key={t.key} className={t.key} role="img" aria-label="Forked" data-tooltip-content={t.tip}><GitBranch size={12} /></span>)}

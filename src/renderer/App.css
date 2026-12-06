@@ -54,7 +54,7 @@
   & > * { flex: 1; min-height: 0; min-width: 0; }
 }
 
-/* Bold, color-coded bars so the period and the session halves can't be mistaken for each other */
+/* A bold, color-coded title bar atop a section */
 .section-title {
   flex: none;
   display: flex;
@@ -67,7 +67,6 @@
   user-select: none;
 }
 
-.section.period { --section-accent: var(--accent); }
 .section.session { --section-accent: var(--claude-orange); }
 
 .section-title-text {

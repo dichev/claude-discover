@@ -3,7 +3,6 @@ import { SOURCE_COLORS, SOURCE_LABELS } from '../utils/colors.js'
 import { useLocalStorage } from '../utils/useLocalStorage.js'
 import { useMouse } from '../utils/useMouse.js'
 import { subagentClusters, isJournal } from '../utils/subagents.js'
-import MultiPicker from '../ui/MultiPicker.jsx'
 import SourceLegend from './SourceLegend.jsx'
 import TimeAxis, { computeTicks } from './TimeAxis.jsx'
 import WorkTimeOverlay from './WorkTimeOverlay.jsx'
@@ -21,15 +20,6 @@ const BARS = {
 
 const endOf = s => Math.max(s.lastActivityAt, s.startedAt + 60_000)
 const clipLeft = (s, n = 29) => s.length > n ? '…' + s.slice(1 - n) : s // keep the distinctive tail of a long subfolder
-
-// Picked projects survive period changes, so keep them listed even where they have no sessions.
-// Temp-dir projects go last, behind a divider.
-function projectOptions(projects, picked) {
-  const missing = picked.filter(k => !projects.some(p => p.key === k)).map(k => ({ key: k, projectShort: k.split(/[\\/]/).pop() }))
-  return [...projects, ...missing]
-    .sort((a, b) => !!a.temp - !!b.temp || a.projectShort.localeCompare(b.projectShort) || a.key.localeCompare(b.key))
-    .map(p => ({ value: p.key, label: p.projectShort, detail: p.key !== p.projectShort && p.key, group: !!p.temp }))
-}
 
 function packLanes(items) {
   const lanes = []
@@ -120,7 +110,6 @@ function layoutGroups(sessions, bar, expanded) {
 export default function GanttChart({
   dayRange, sessions, projectColors, onSelect, selectedId, dayAnchor,
   granularity = 'day', expanded, onToggleExpanded,
-  projects, projectFilter, onSetProjectFilter,
   sourceFilter, availableSources, onToggleSourceFilter,
 }) {
   const bar = BARS[granularity] ?? BARS.day
@@ -195,14 +184,6 @@ export default function GanttChart({
               containerRef={containerRef}
             />
           </svg>
-          <div className="gantt-project-picker" data-no-pan style={{ width: PROJECTS_WIDTH - 12, height: HEADER_HEIGHT }}>
-            <MultiPicker
-              options={projectOptions(projects, projectFilter)}
-              value={projectFilter}
-              onChange={onSetProjectFilter}
-              allLabel="All projects"
-            />
-          </div>
         </div>
         <svg width={width} height={totalHeight}>
           <defs>

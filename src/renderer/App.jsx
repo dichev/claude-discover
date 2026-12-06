@@ -4,6 +4,8 @@ import GanttChart from './timeline/GanttChart.jsx'
 import Toolbar from './timeline/Toolbar.jsx'
 import PeriodSummary from './timeline/PeriodSummary.jsx'
 import SessionList from './sessions/SessionList.jsx'
+import { projectTabs } from './projects/projects.js'
+import ProjectTabs from './projects/ProjectTabs.jsx'
 import Session from './sessions/Session.jsx'
 import { useOpenedFile, OpenedFileHeader } from './sessions/OpenedFile.jsx'
 import McpTools, { useMcpTools } from './mcp/McpTools.jsx'
@@ -14,20 +16,7 @@ import { format, parse } from 'date-fns'
 import { startOfPeriod, endOfPeriod, addPeriod } from './utils/period.js'
 import { useLocalStorage } from './utils/useLocalStorage.js'
 import { useScanProgress, resetScanProgress } from './utils/useScanProgress.js'
-import { projectColors } from './utils/projectColors.js'
 import './App.css'
-
-function filterItems(sessions, sourceFilter, projectFilter) {
-  const sourceFiltered = sourceFilter ? sessions.filter(s => (s.source || 'other') === sourceFilter) : sessions
-  const past = projectFilter.length ? sourceFiltered.filter(s => projectFilter.includes(s.project || '(no project)')) : sourceFiltered
-  const availableSources = [...new Set(sessions.map(s => s.source || 'other'))]
-  const byProject = new Map()
-  for (const s of sourceFiltered) {
-    const key = s.project || '(no project)'
-    if (!byProject.has(key)) byProject.set(key, { key, projectShort: s.projectShort, temp: !!s.tempPath })
-  }
-  return { past, availableSources, projects: [...byProject.values()] }
-}
 
 export default function App() {
   const [sessions, setSessions]                 = useState([])
@@ -41,7 +30,7 @@ export default function App() {
   const [mcpToolsShown, showMcpTools]           = useMcpTools() // the debug panel, in place of the selection or the opened file
   const [opened, setOpened]                     = useOpenedFile({ onOpen: () => showMcpTools(false) }) // shown in place of the selection
   const [sourceFilter, setSourceFilter]         = useState(null)
-  const [projectFilter, setProjectFilter]       = useLocalStorage('app.projects', [])
+  const [projectTab, setProjectTab]             = useState(null)
   const [expandedProjects, setExpandedProjects] = useLocalStorage('gantt-chart.expanded', [])
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: 'app.body', panelIds: ['list', 'detail'], storage: localStorage })
   const { defaultLayout: rootLayout, onLayoutChanged: onRootLayoutChanged } = useDefaultLayout({ id: 'app.root', panelIds: ['gantt', 'body'], storage: localStorage })
@@ -83,8 +72,12 @@ export default function App() {
     }
   }, [anchor, granularity])
 
-  const dayItems = filterItems(sessions, sourceFilter, projectFilter)
-  const colors   = projectColors(sessions)
+  const sourceOf         = s => s.source || 'other'
+  const availableSources = [...new Set(sessions.map(sourceOf))]
+  const shown            = sourceFilter ? sessions.filter(s => sourceOf(s) === sourceFilter) : sessions
+  const inTab            = projectTabs(sessions, shown, projectTab)
+  const colors           = inTab.shownTab ? new Map() : inTab.palette // a project's tab shows it alone, with nothing to tell apart
+  if (projectTab && !inTab.shownTab) setProjectTab(null) // a pick ends once its project isn't shown, rather than coming back later
 
   // `selectedId` is a file path, or a session id when the selection came from a deep
   // link — one id can cover several transcripts, one per cwd.
@@ -107,7 +100,7 @@ export default function App() {
     : { meta: selected, missing, date: format(anchor, 'yyyy-MM-dd'), granularity, onShowPeriodOf: ts => setAnchor(startOfPeriod(ts, granularity)) }
 
   // What the MCP tools' `session` argument starts with: the session in the pane, else the period's latest
-  const mcpSession = (detail.meta ?? dayItems.past.find(s => !s.parentSessionId))?.sessionId
+  const mcpSession = (detail.meta ?? inTab.sessions.find(s => !s.parentSessionId))?.sessionId
 
   // `link` is set only by the deep-link handler below — picking a session by hand clears the notice
   const selectSession = (id, link = null) => {
@@ -125,7 +118,7 @@ export default function App() {
       setGranularity('day')
       setAnchor(startOfPeriod(day, 'day'))
       setSourceFilter(null) // filters could hide the session from the list
-      setProjectFilter([])
+      setProjectTab(null)
     }
     selectSession(id, { id, date })
   })
@@ -150,6 +143,15 @@ export default function App() {
 
   return (
     <div className="app">
+    <ProjectTabs tabs={inTab.tabs} shownTab={inTab.shownTab} projectColors={inTab.palette} onSetTab={setProjectTab}>
+      <Toolbar
+        granularity={granularity}
+        onSetGranularity={changeGranularity}
+        dayAnchor={anchor}
+        onShiftDay={shiftPeriod}
+        onResetToday={() => setAnchor(startOfPeriod(Date.now(), granularity))}
+      />
+    </ProjectTabs>
     <Group
       orientation="vertical"
       disableCursor
@@ -157,20 +159,11 @@ export default function App() {
       defaultLayout={rootLayout}
       onLayoutChanged={onRootLayoutChanged}
     >
-      <Panel id="gantt" defaultSize={450} minSize={180} className="gantt-pane section period">
-        <header className="section-title">
-          <Toolbar
-            granularity={granularity}
-            onSetGranularity={changeGranularity}
-            dayAnchor={anchor}
-            onShiftDay={shiftPeriod}
-            onResetToday={() => setAnchor(startOfPeriod(Date.now(), granularity))}
-          />
-        </header>
+      <Panel id="gantt" defaultSize={450} minSize={180} className="gantt-pane">
         <div className="gantt-body">
           <GanttChart
             dayRange={dayRange}
-            sessions={dayItems.past}
+            sessions={inTab.sessions}
             projectColors={colors}
             onSelect={selectSession}
             selectedId={shownId}
@@ -178,14 +171,11 @@ export default function App() {
             granularity={granularity}
             expanded={expandedProjects}
             onToggleExpanded={key => setExpandedProjects(cur => cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key])}
-            projects={dayItems.projects}
-            projectFilter={projectFilter}
-            onSetProjectFilter={setProjectFilter}
             sourceFilter={sourceFilter}
-            availableSources={dayItems.availableSources}
+            availableSources={availableSources}
             onToggleSourceFilter={src => setSourceFilter(cur => (cur === src ? null : src))}
           />
-          <PeriodSummary sessions={dayItems.past} dayAnchor={anchor} granularity={granularity} expanded={expandedProjects} />
+          <PeriodSummary sessions={inTab.sessions} dayAnchor={anchor} granularity={granularity} expanded={expandedProjects} />
         </div>
       </Panel>
       <Separator className="resize-handle resize-handle-h" />
@@ -202,7 +192,8 @@ export default function App() {
             <h2 className="section-title-text">Sessions</h2>
           </header>
           <SessionList
-            sessions={dayItems.past}
+            sessions={inTab.sessions}
+            shownTab={inTab.shownTab}
             projectColors={colors}
             selectedId={shownId}
             deepLink={deepLink}

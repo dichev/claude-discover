@@ -50,6 +50,7 @@ Not a hard constraint — restructure when it serves the code, just update this 
 │       ├── agent/                  AI agent hook (analyze + ask), output + prompt templates
 │       ├── assets/                 images imported by the UI
 │       ├── mcp/                    the MCP tools debug panel (View → MCP tools): lists the app's MCP tools and runs them, in the detail pane
+│       ├── projects/               the project tabs atop the window, filtering the timeline and the list, and the costliest projects' colors
 │       ├── sessions/               session list + detail views (Conversation/JSONL/Requests tabs) + the summary's context breakdown (context/) and its events to jump to, also named beside the conversation's timeline dots: compactions, rewinds, mode/model/effort changes, … (events/)
 │       ├── timeline/               period views (Daily/Weekly/Monthly) + the work-hours band
 │       ├── ui/                     generic primitives + the status bar

@@ -1,0 +1,120 @@
+/* One line however many projects ran: it scrolls sideways rather than wrapping, with no scrollbar (a mouse wheel scrolls it too, see onWheel),
+   and a fading arrow on each side that has tabs out of view.
+   Browser-like: the picked tab takes the panes' color and opens into them; the bottom line is the bar's inset shadow so that tab can paint over it */
+.project-tabs-bar {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  --tab-height: 42px;
+  background: var(--bg);
+  box-shadow: inset 0 -1px var(--border-strong);
+}
+
+/* "All" is pinned at the left, outside the scroller, so it stays in view however far the projects scroll */
+.project-tabs-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  padding-left: 8px;
+}
+
+/* its ::before is the divider between "All" and the projects, hidden like the tabs' own beside a hovered or picked "All" */
+.project-tabs-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  &::before { content: ''; position: absolute; left: 0; bottom: 10px; height: 21px; width: 1px; background: var(--border-strong); }
+  .project-tab:is(:hover, [aria-selected="true"]) + &::before { opacity: 0; }
+}
+
+/* the top padding keeps the picked tab's colored top line inside the scroller's clip;
+   the scroll padding keeps a tab scrolled into view clear of the arrows */
+.project-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 40px;
+  padding: 12px 8px 0 0;
+}
+
+/* as tall as a tab even with none, as while a period loads, so the bar doesn't shrink to "All" alone */
+.project-tabs-strip {
+  min-height: var(--tab-height);
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* the fade and the arrow in one: it stops 1px short of the bottom to leave the bar's line showing,
+   and the 1px top padding puts back the arrow's center on the tabs' text. Sized as that text, so it doesn't read as the period's ‹ › */
+.project-tabs-arrow {
+  position: absolute;
+  top: 12px;
+  bottom: 1px;
+  z-index: 2;
+  width: 48px;
+  display: flex;
+  align-items: center;
+  padding: 1px 6px 0;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s;
+
+  &.left  { left: 0;  justify-content: flex-start; background: linear-gradient(to right, var(--bg) 40%, transparent); }
+  &.right { right: 0; justify-content: flex-end;   background: linear-gradient(to left,  var(--bg) 40%, transparent); }
+  &:hover { color: var(--text); }
+}
+
+.project-tab {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 80px;
+  height: var(--tab-height);
+  padding: 0 16px 0 22px; /* the left side holds the activity dot */
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  font-family: var(--font-mono), monospace; /* the rows' second line, where the project is named */
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+
+  /* the divider between two idle tabs */
+  & + &::before { content: ''; position: absolute; left: -1px; top: 25%; bottom: 25%; width: 1px; background: var(--border-strong); }
+  &:hover, &[aria-selected="true"] { &::before, & + .project-tab::before { opacity: 0; } }
+
+  /* the session list rows' activity dot: accent while active, pulsing while live.
+     It hangs in the tab's left padding beside the label, so showing it doesn't shift the bar */
+  & .project-tab-label { position: relative; }
+  & .project-tab-dot {
+    --dot: var(--accent);
+    position: absolute;
+    right: calc(100% + 5px);
+    top: 50%;
+    translate: 0 -50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--dot);
+    &.live { animation: pulse 2s ease-out infinite; }
+  }
+
+  &:hover { color: var(--text); background: var(--bg-elev-2); }
+  &[aria-selected="true"] {
+    z-index: 1;
+    color: var(--text);
+    background: var(--bg-elev);
+    border-color: var(--border-strong);
+    &::after { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; border-radius: 8px 8px 0 0; background: var(--project, var(--accent)); }
+  }
+}

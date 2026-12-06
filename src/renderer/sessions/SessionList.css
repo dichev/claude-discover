@@ -308,11 +308,12 @@
 }
 .session-model { color: var(--text-dim); }
 
-/* the part of the line that gives way first when the list pane narrows; the huge factor leaves the ellipsized last item untouched until it's gone */
+/* the part of the line that gives way first when the list pane narrows; the huge factor leaves the ellipsized last item untouched until it's down to its min.
+   The min keeps a few chars of it (--chars is its length, as a shorter name can't pad out to it), so it's never cut to a bare comma */
 .session-project {
   color: var(--project, var(--text-dim));
   flex: 0 1e6 auto;
-  min-width: 0;
+  min-width: min(var(--chars) * 1ch, 10ch);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

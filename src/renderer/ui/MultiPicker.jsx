@@ -4,7 +4,7 @@ import './MultiPicker.css'
 // A dropdown of checkable options in a native popover (Esc / click outside close it).
 // Click an option to pick only it and close; its checkbox or Ctrl/Cmd/Shift-click adds/removes it.
 // The boxes show on hover or while one of those keys is held. An empty `value` means "all".
-//   options: [{ value, label, detail?, group? }] — a divider goes wherever `group` changes
+//   options: [{ value, label }]
 const isMulti = e => e.ctrlKey || e.metaKey || e.shiftKey
 
 export default function MultiPicker({ options, value, onChange, allLabel = 'All', className = '' }) {
@@ -77,10 +77,7 @@ export default function MultiPicker({ options, value, onChange, allLabel = 'All'
       >
         {row(null, allLabel, <span className="multi-picker-hint">hold Shift to multi-select</span>, value.length === 0)}
         <hr />
-        {options.flatMap((o, i) => [
-          i > 0 && o.group !== options[i - 1].group && <hr key={`hr-${o.value}`} />,
-          row(o.value, o.label, o.detail && <span className="multi-picker-option-detail">{o.detail}</span>, value.includes(o.value)),
-        ])}
+        {options.map(o => row(o.value, o.label, null, value.includes(o.value)))}
       </div>
     </>
   )

@@ -9,8 +9,6 @@ const GRANULARITIES = [
   { key: 'month', label: 'Monthly' },
 ]
 
-const RESET_LABELS = { day: 'Today', week: 'This week', month: 'This month' }
-
 function periodTitle(anchor, granularity) {
   if (granularity === 'week') return `${format(anchor, 'MMM d')} – ${format(endOfPeriod(anchor, 'week'), 'MMM d')}`
   if (granularity === 'month') return format(anchor, 'MMMM yyyy')
@@ -24,10 +22,9 @@ export default function Toolbar({
 
   return (
     <div className="gantt-toolbar">
-      <h2 className="section-title-text">Activity Timeline</h2>
       <div className="gantt-toolbar-nav">
         <button className="gantt-nav-arrow" onClick={() => onShiftDay?.(-1)} data-tooltip-content="Previous period" aria-label="Previous period">‹</button>
-        <h2 className="gantt-toolbar-title">{periodTitle(dayAnchor, granularity)}</h2>
+        <h2 className={`gantt-toolbar-title ${granularity}`}>{periodTitle(dayAnchor, granularity)}</h2>
         <button
           className="gantt-nav-arrow"
           onClick={() => onShiftDay?.(1)}
@@ -36,10 +33,10 @@ export default function Toolbar({
           aria-label="Next period"
         >›</button>
         <button
-          className="gantt-toolbar-today"
+          className="gantt-today"
           onClick={onResetToday}
           style={{ visibility: onToday ? 'hidden' : 'visible' }}
-        >{RESET_LABELS[granularity]}</button>
+        >Today</button>
       </div>
       <div className="gantt-granularity" role="tablist">
         {GRANULARITIES.map(({ key, label }) => (

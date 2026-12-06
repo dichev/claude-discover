@@ -1,16 +1,14 @@
-/* Section title on the left, centered nav group (‹ date › plus a floating "Today"
-   link), granularity tabs on the right. The equal 1fr side cells keep the nav
-   group truly centered. */
+/* The right end of the project tabs' bar, centered in its full height: ‹ date › "Today", then the granularity tabs */
 .gantt-toolbar {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  flex: none;
+  align-self: stretch;
+  display: flex;
   align-items: center;
   gap: 16px;
+  padding: 0 16px 0 8px;
 }
 
 .gantt-toolbar-nav {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -18,64 +16,49 @@
 
 .gantt-toolbar-title {
   margin: 0;
-  padding: 3px 8px;
+  padding: 3px 0;
   font-size: 18px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
-  min-width: 130px;
+  width: 150px; /* fits the widest title ("September 2026"), so the arrows don't move between periods */
   text-align: center;
   user-select: none;
+
+  &.day { width: 118px; } /* "Wed, May 30" */
 }
 
-.gantt-nav-arrow {
+.gantt-nav-arrow, .gantt-today {
   background: transparent;
   border: none;
   border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s, color 0.12s;
+
+  &:hover { background: rgba(74, 158, 255, 0.15); color: #fff; }
+}
+
+.gantt-nav-arrow {
   color: var(--text);
   font-size: 30px;
   font-weight: 700;
   line-height: 1;
-  padding: 0 10px;
-  cursor: pointer;
+  padding: 0 6px;
   flex-shrink: 0;
-  user-select: none;
-  transition: background 0.12s, color 0.12s;
   margin-top: -5px;
 }
 
-.gantt-nav-arrow:hover {
-  background: rgba(74, 158, 255, 0.15);
-  color: #fff;
-}
-
-/* Floats right of the nav so the title stays centered and nothing shifts. */
-.gantt-toolbar-today {
-  position: absolute;
-  left: 100%;
-  margin-left: 6px;
-  background: transparent;
-  border-radius: 6px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
+/* After the arrows: jumps to the current period (as calendars' "Today" does in any view), so like › it's hidden (space kept) once there */
+.gantt-today {
   padding: 4px 8px;
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.12s, color 0.12s;
-  border: 1px solid transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.gantt-toolbar-today:hover {
-  background: rgb(0 0 0 / 0.15);
-  /*color: #fff;*/
-  border: 1px solid rgb(127 162 205 / 0.25);
-}
-
-/* Starts at the period summary panel's left edge; the panel runs flush to the window, past the title bar's 16px padding. */
+/* Starts at the period summary panel's left edge; the panel runs flush to the window, past the toolbar's 16px padding. */
 .gantt-granularity {
-  justify-self: end;
   width: calc(var(--side-width) - 16px);
   display: flex;
   gap: 3px;
