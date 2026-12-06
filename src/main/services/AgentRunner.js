@@ -54,8 +54,9 @@ export class AgentRunner {
   async usage({ behaviors = false } = {}) {
     const { query } = await import('@anthropic-ai/claude-agent-sdk')
     // An empty prompt stream: control requests need streaming mode, and no message means no tokens spent
-    // No telemetry or claude.ai connectors for a check that runs every minute; /usage still answers in full
-    const env = { ...process.env, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' } // @macOS - process.env must be included
+    // No telemetry or connectors for a check that runs every minute, but not the catch-all switch: it blocks the usage endpoint too
+    const env = { ...process.env, DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1', DISABLE_AUTOUPDATER: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' } // @macOS - process.env must be included
+    delete env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC // also when the user's own env sets it
     const q   = query({ prompt: (async function* () {})(), options: { tools: [], settingSources: [], env } })
     const usage = Promise.all([
       q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: !behaviors }),

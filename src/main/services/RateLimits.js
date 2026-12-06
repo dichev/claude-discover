@@ -2,13 +2,17 @@
 // - when the app opens or the window regains focus, if over a minute old
 // - within a minute of Claude Code writing a transcript, repeating while it keeps writing
 // - never while the window is hidden; regaining focus catches up
-// - after a failed fetch, at the next ask: claude.ai's usage endpoint drops out for minutes at a time
+// - after a failed fetch, once 20s later, then at the next ask
 // The status bar does the asking; this decides when an ask is worth a fetch.
 const EVERY = 60_000
 
+// The one-decimal value, kept as /usage does only when it rounds up to utilization, and not at the limit, where a blocked account can read 99.x
+const toPrecise = ({ utilization: u, utilization_precise: p }) => typeof p === 'number' && Math.ceil(p) === Math.floor(u) && u < 100 ? p : null
+
 const toWindow = w => w?.utilization == null ? null : {
   utilization: w.utilization, // 0..100
-  resetsAt: w.resets_at ? Math.round(Date.parse(w.resets_at) / 60_000) * 60_000 : null, // the server sends 16:29:59.72 for 16:30
+  precise:     toPrecise(w),
+  resetsAt:    w.resets_at ? Math.round(Date.parse(w.resets_at) / 60_000) * 60_000 : null, // the server sends 16:29:59.72 for 16:30
 }
 
 // Paid usage past the plan limits. Amounts are in minor units (cents); `reason` says why it's off when the user didn't turn it off
@@ -31,7 +35,7 @@ const toShare = (shares, models) => shares?.length === 1 && models.length === 1 
 
 // The plan's 5h/7d usage, as Claude Code's /usage reports it — through the user's own Claude Code
 // login, so it covers every client (CLI, desktop, claude.ai). Null for API key / Bedrock / Vertex logins.
-// Undefined when the fetch failed, so the status bar keeps its last answer until the next one.
+// { error } when the fetch failed, so the status bar keeps its last answer until the next one.
 export class RateLimits {
   #agentRunner
   #limits    = null // the latest fetch's promise, shared by concurrent callers
@@ -58,7 +62,7 @@ export class RateLimits {
     this.#fetchedAt = Date.now()
     this.#active    = false
     const limits = this.#limits = this.#map(usage).then(l => {
-      if (l === undefined && this.#limits === limits) { // not waited out, unless a newer fetch already replaced it
+      if (l?.error && this.#limits === limits) { // not waited out, unless a newer fetch already replaced it
         this.#fetchedAt = 0
         this.#active    = true
       }
@@ -71,7 +75,7 @@ export class RateLimits {
       const { subscription_type: type, account, rate_limits: rl, rate_limits_available: available } = await usage
       if (!rl && available) {
         console.warn("[rate-limits] the plan has limits, but claude.ai's usage endpoint didn't answer")
-        return undefined
+        return { error: "claude.ai's usage endpoint didn't answer" }
       }
       if (!rl) return null
       const models = rl.model_scoped?.filter(m => m.utilization != null) ?? []
@@ -86,8 +90,9 @@ export class RateLimits {
         extra: toExtra(rl.extra_usage),
       }
     } catch (err) {
-      console.warn('[rate-limits]', err.message) // also a timeout, or the experimental API changed
-      return undefined
+      const error = err?.message || String(err)
+      console.warn('[rate-limits]', error) // also a timeout, or the experimental API changed
+      return { error }
     }
   }
 }

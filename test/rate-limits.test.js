@@ -16,6 +16,17 @@ describe('RateLimits', () => {
     })
   })
 
+  it('keeps the one-decimal percent only when it rounds up to the whole one, below the limit', async () => {
+    const precise = async (utilization, decimal) => {
+      const window = { utilization, utilization_precise: decimal, resets_at: null }
+      return (await new RateLimits(runner(async () => ({ rate_limits: { five_hour: window } }))).get()).fiveHour.precise
+    }
+    expect(await precise(43, 42.7)).toBe(42.7)
+    expect(await precise(42, 42.7)).toBeNull()
+    expect(await precise(100, 99.6)).toBeNull()
+    expect(await precise(42, undefined)).toBeNull()
+  })
+
   it("names the model a share of the week is for only when there's one of each", async () => {
     const fable   = { display_name: 'Fable', utilization: 49, resets_at: null }
     const share   = { limit_index: 1, used_percent_of_weekly: 25, allowance_percent_of_weekly: 50 }
@@ -52,9 +63,10 @@ describe('RateLimits', () => {
     expect(await new RateLimits(runner(async () => ({ rate_limits_available: false, rate_limits: null }))).get()).toBeNull()
   })
 
-  it("is undefined when a plan's limits failed to fetch, or the experimental call fails", async () => {
-    expect(await new RateLimits(runner(async () => ({ rate_limits_available: true, rate_limits: null }))).get()).toBeUndefined()
-    expect(await new RateLimits(runner(async () => { throw new Error('unknown control request') })).get()).toBeUndefined()
+  it("says why when a plan's limits failed to fetch, or the experimental call fails", async () => {
+    expect(await new RateLimits(runner(async () => ({ rate_limits_available: true, rate_limits: null }))).get())
+      .toEqual({ error: "claude.ai's usage endpoint didn't answer" })
+    expect(await new RateLimits(runner(async () => { throw new Error('unknown control request') })).get()).toEqual({ error: 'unknown control request' })
   })
 
   it('asks again right after a failed fetch, also on an idle tick', async () => {

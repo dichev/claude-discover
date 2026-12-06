@@ -70,17 +70,21 @@ const npxTooltip = <>
 </>
 
 // A window past its reset has started over, even while failed fetches keep the last answer up
-const useUsedPct = w => useClock(() => !w ? null : w.resetsAt && w.resetsAt <= Date.now() ? 0 : Math.floor(w.utilization))
+const useUsedPct = (w, decimal = false) => useClock(() => {
+  if (!w) return null
+  if (w.resetsAt && w.resetsAt <= Date.now()) return 0
+  return decimal && w.precise != null ? w.precise : Math.floor(w.utilization)
+})
 
-// One tooltip row per limit: label, bar, used %, and when it resets
+// One tooltip row per limit: label, bar, used % to one decimal, and when it resets
 function LimitRow({ label, w }) {
-  const pct     = useUsedPct(w)
+  const pct     = useUsedPct(w, true)
   const pctTone = tone(pct, THRESHOLDS.limit)
   const resets  = useClock(() => w.resetsAt > Date.now() ? `resets ${isToday(w.resetsAt) ? 'at ' : ''}${fmtTime(w.resetsAt)}` : '')
   return <>
     <span>{label}</span>
     <ProgressBar pct={pct} tone={pctTone} />
-    <span className={`tip-pct ${pctTone}`}>{pct}%</span>
+    <span className={`tip-pct ${pctTone}`}>{pct === w.precise ? pct.toFixed(1) : pct}%</span>
     <span className="tip-faint">{resets}</span>
   </>
 }
@@ -99,7 +103,7 @@ function UsageBar({ label, limit, placeholder }) {
 }
 
 // Everything /usage reported, as the bars' tooltip
-function UsageTip({ at, plan, fiveHour, sevenDay, models, share, sources, extra }) {
+function UsageTip({ limits: { at, plan, fiveHour, sevenDay, models, share, sources, extra }, error }) {
   const money    = n => new Intl.NumberFormat(undefined, { style: 'currency', currency: extra.currency || 'USD' }).format(n / 10 ** extra.decimals)
   const userOff  = extra && !extra.on && !extra.reason
   const extraPct = extra?.limit ? Math.floor((extra.used ?? 0) / extra.limit * 100) : 0
@@ -121,21 +125,22 @@ function UsageTip({ at, plan, fiveHour, sevenDay, models, share, sources, extra 
         {share && <div>{share.name} has used {share.used}% of your weekly limit (it can use up to {share.allowance}%)</div>}
         {sources.length > 0 && <div>This week's usage by product: {sources.map(s => `${s.name} ${s.pct}%`).join(', ')}</div>}
         <div>Last updated {fmtTime(at)}</div>
+        {error && <div className="danger">Couldn't update: {error}</div>}
       </div>
     </div>
   )
 }
 
 // The daily and weekly bars, sharing one tooltip
-// The bars show from startup on, so they don't pop in later: `limits` is undefined while loading, or with `failed` when no
+// The bars show from startup on, so they don't pop in later: `limits` is undefined while loading, or with an `error` when no
 // answer ever came, and null when unavailable. Plans without a 5h window (Ultra) get a null `fiveHour`, and no daily bar
-function UsageLimits({ limits, failed }) {
+function UsageLimits({ limits, error }) {
   const id          = useId()
-  const loading     = limits === undefined && !failed
+  const loading     = limits === undefined && !error
   const placeholder = loading ? '…' : '—'
-  const tip         = limits ? <UsageTip {...limits} />
+  const tip         = limits ? <UsageTip limits={limits} error={error} />
     : loading ? 'Loading Claude usage…'
-    : failed ? "Couldn't load Claude usage"
+    : error ? `Couldn't load Claude usage: ${error}`
     : "Claude usage isn't available - it needs Claude Code logged in with a Claude subscription"
   return (
     <span className="statusbar-limits" data-tooltip-id={id}>
@@ -152,20 +157,25 @@ function UsageLimits({ limits, failed }) {
 // The last answer is kept across launches, so the bars start as they were rather than reshuffle once it arrives
 function useRateLimits() {
   const [limits, setLimits] = useLocalStorage('usage.limits') // undefined until the first answer ever; null without plan limits (API key logins)
-  const [failed, setFailed] = useState(false) // the latest fetch failed
+  const [error, setError]   = useState(null) // why the latest fetch failed
   useEffect(() => {
-    // An undefined answer is a failed fetch, so the last one stands
-    const check = opts => document.hidden || window.api.getRateLimits(opts).then(l => {
-      setFailed(l === undefined)
-      if (l !== undefined) setLimits(l)
+    let retry
+    // A failed fetch leaves the last answer standing; it's retried once soon, as the endpoint's dropouts are often brief
+    const check = (opts, retried = false) => document.hidden || window.api.getRateLimits(opts).then(l => {
+      setError(l?.error ?? null)
+      if (!l?.error) setLimits(l)
+      else if (!retried) {
+        clearTimeout(retry)
+        retry = setTimeout(() => check(undefined, true), 20_000)
+      }
     })
     const onFocus = () => check()
     check()
     const timer = setInterval(() => check({ ifActive: true }), 60_000)
     window.addEventListener('focus', onFocus)
-    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus) }
+    return () => { clearInterval(timer); clearTimeout(retry); window.removeEventListener('focus', onFocus) }
   }, [setLimits])
-  return { limits, failed }
+  return { limits, error }
 }
 
 export default function StatusBar({ sessionCount = 0, mcpToolsShown, onToggleMcpTools }) {
