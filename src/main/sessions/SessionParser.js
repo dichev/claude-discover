@@ -99,6 +99,12 @@ function classifySource(meta) {
   return (meta.entrypoint || '').toLowerCase() || 'other'
 }
 
+// Only Claude Code's mark counts: an unmarked prompt may be a person's too (an older CLI, `claude -p`) or a program's
+const sentByHuman = obj => obj.origin?.kind === 'human' || obj.turnOrigin === 'human'
+
+// A slash command's records, which Claude Code rarely marks; _feedUser flags them meta only later
+const isCommand = obj => /^<(command-name|command-message|local-command-stdout|local-command-caveat)>/.test(extractText(obj.message?.content))
+
 // Older CLIs logged the experiment id wrapped as `v1.<id>.<…>`
 const experimentId = atis => atis.match(/^v1\.([0-9a-f]+)\./)?.[1] ?? atis
 
@@ -107,6 +113,7 @@ function freshMeta({ sessionId, parentSessionId, filePath, parentFilePath, fileS
     sessionId, parentSessionId, filePath, parentFilePath, fileSize, mtime,
     entrypoint: null, project: null, gitBranch: null, version: null,
     summary: null, aiTitle: null, customTitle: null, agentName: null, tag: null, experiment: null, forkedFrom: null, forkedAt: null,
+    startedByHuman: null,
     ...freshMetrics(),
   }
 }
@@ -184,6 +191,7 @@ export class SessionParser {
     if (obj.gitBranch && !meta.gitBranch) meta.gitBranch = obj.gitBranch
     if (obj.entrypoint && !meta.entrypoint) meta.entrypoint = obj.entrypoint
     if (obj.version && !meta.version) meta.version = obj.version
+    if (t === 'user' && meta.startedByHuman == null && !obj.isMeta && !obj.forkedFrom && (sentByHuman(obj) || !isCommand(obj))) meta.startedByHuman = sentByHuman(obj)
 
     // Untimestamped events (permission-mode, ai-title, last-prompt, …) inherit the previous timestamped event's ts; if none has been seen yet, fall back to file mtime — but don't let that mtime fallback extend session bounds (mtime can be much later than the real events, e.g. when the file is touched by an unrelated process).
     const parsed = obj.timestamp && Date.parse(obj.timestamp)
@@ -322,7 +330,7 @@ export class SessionParser {
     } else if (text && !obj.isMeta && !obj.isCompactSummary) { // meta records (e.g. a slash-command skill's body) and compaction summaries aren't typed by the user
       if (obj.promptId && text.startsWith('/')) this.typedCommands.set(`${obj.promptId} ${text.split(/\s/)[0]}`, obj)
       if (!meta.firstUserPrompt) meta.firstUserPrompt = promptLabel(text)
-      if ((obj.origin?.kind ?? 'human') === 'human') meta.prompts?.push(text) // not what the harness sent in as one: a task's notification, a peer's message
+      if (sentByHuman(obj) || obj.isSidechain) meta.prompts?.push(text) // a subagent's task is searched as its prompt
     }
   }
 

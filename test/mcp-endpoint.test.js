@@ -25,7 +25,7 @@ const when  = min => fmtDate(T0 + min * 60_000) // that time as a reply tells it
 const usage = { input_tokens: 4000, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 const record = (type, sessionId, uuid, min, message) => ({ type, uuid, sessionId, cwd: `/work/${sessionId.slice(0, 4)}`, version: '2.1.330', timestamp: at(min), message })
-const prompt = (sessionId, uuid, min, text) => record('user', sessionId, uuid, min, { role: 'user', content: text })
+const prompt = (sessionId, uuid, min, text) => ({ ...record('user', sessionId, uuid, min, { role: 'user', content: text }), origin: { kind: 'human' } })
 const reply  = (sessionId, uuid, min, id, text, more = {}) => record('assistant', sessionId, uuid, min, { id, role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text }], usage, ...more })
 
 const DATE = String.raw`\d{4}-\d\d-\d\d \d\d:\d\d`
@@ -35,7 +35,7 @@ const SPAN = String.raw`${DATE} → ${DATE} \(GMT[^)]*\)` // local times, with t
 const UNSENT = { ...record('attachment', MAIN, 'x1', 0), attachment: { type: 'credential_org' } }
 
 const main  = [prompt(MAIN, 'u1', 0, 'Fix the login bug'), reply(MAIN, 'a1', 1, 'M1', 'Running the tests first.'), reply(MAIN, 'a2', 3, 'M2', 'Fixed: the token check was inverted.')]
-const agent = [prompt(MAIN, 's1', 2, 'Find who calls login()'), reply(MAIN, 's2', 3, 'M3', 'Two callers: auth.js and session.js.')]
+const agent = [{ ...record('user', MAIN, 's1', 2, { role: 'user', content: 'Find who calls login()' }), isSidechain: true }, reply(MAIN, 's2', 3, 'M3', 'Two callers: auth.js and session.js.')]
 const other = [prompt(OTHER, 'o1', 10, 'deploy the site'), reply(OTHER, 'o2', 11, 'M4', 'Deployed.')]
 
 let root, reader, endpoint, client

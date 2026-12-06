@@ -44,7 +44,7 @@ describe('SessionsService update emits', () => {
   })
 })
 
-const line = (uuid, timestamp) => JSON.stringify({ type: 'user', uuid, sessionId: 's1', cwd: '/proj', timestamp, message: { role: 'user', content: 'hi' } }) + '\n'
+const line = (uuid, timestamp) => JSON.stringify({ type: 'user', uuid, sessionId: 's1', cwd: '/proj', timestamp, origin: { kind: 'human' }, message: { role: 'user', content: 'hi' } }) + '\n'
 const sent = service => new Promise(resolve => service.once('update', resolve))
 
 // A service watching March as the window does, over one transcript with a prompt typed on the 1st: `sessions` are what it was sent

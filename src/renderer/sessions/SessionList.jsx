@@ -1,5 +1,5 @@
 import { Suspense, use, useEffect, useRef, useState } from 'react'
-import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb, History } from 'lucide-react'
+import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb, History, User } from 'lucide-react'
 import { fmtCompact, fmtUSD, fmtAgo, tone } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
 import { filterSessions, sortSessions, groupRuns, runSummary, rowLabel, rowTags, projectLabel, modelsLabel, sessionBadges } from './sessionRows.js'
@@ -26,7 +26,10 @@ const RowStats = ({ s, sortBy }) => <>
       {s.cost ? fmtUSD(s.cost) : '—'}
     </span>
   </span>
-  <span className="session-row-time"><Ago at={s.lastActivityAt} /></span>
+  <span className="session-row-time">
+    <Ago at={s.lastActivityAt} />
+    {s.startedByHuman && <Badge className="human-badge" tip="Started by a human" icon={User} />}
+  </span>
 </>
 
 // A row's second line: its project (just the subdir under that project's tab; Temp's mixes projects), then any tags, then the model(s)

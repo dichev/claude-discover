@@ -177,6 +177,38 @@ describe('SessionParser — experiment', () => {
   })
 })
 
+describe('SessionParser — startedByHuman', () => {
+  const startedBy = (...records) => {
+    const parser = new SessionParser({ sessionId: 's1', filePath: 's1.jsonl' })
+    for (const r of records) {
+      parser.feed({ type: 'user', timestamp: '2026-12-06T10:00:00.000Z', message: { role: 'user', content: 'hi' }, ...r })
+    }
+    return parser.meta.startedByHuman
+  }
+
+  it('marks a session whose first prompt Claude Code marked as a person\'s', () => {
+    expect(startedBy({ origin: { kind: 'human' }, turnOrigin: 'human' })).toBe(true)
+    expect(startedBy({ isMeta: true }, { turnOrigin: 'human' })).toBe(true)
+  })
+
+  it('decides by the prompt after an unmarked slash command (/model, or /clear starting the file)', () => {
+    expect(startedBy({ message: { role: 'user', content: '<command-name>/clear</command-name>' } }, { turnOrigin: 'human' })).toBe(true)
+  })
+
+  it('leaves it unmarked without the mark, even when a later prompt has it', () => {
+    expect(startedBy({ turnOrigin: 'sdk' }, { origin: { kind: 'human' } })).toBe(false)
+    expect(startedBy({})).toBe(false)
+  })
+
+  it('collects only marked prompts for a search', () => {
+    const parser = new SessionParser({ sessionId: 's1', filePath: 's1.jsonl', prompts: true })
+    for (const [content, mark] of [['typed', { turnOrigin: 'human' }], ['from a peer', { turnOrigin: 'sdk' }], ['old CLI', {}]]) {
+      parser.feed({ type: 'user', timestamp: '2026-12-06T10:00:00.000Z', message: { role: 'user', content }, ...mark })
+    }
+    expect(parser.meta.prompts).toEqual(['typed'])
+  })
+})
+
 describe('SessionParser — continuesFrom / continuesTo', () => {
   const user = (uuid, timestamp) => ({ type: 'user', uuid, timestamp, message: { role: 'user', content: 'hi' } })
   const lines = [user('u1', '2026-09-25T10:00:00.000Z'), user('u2', '2026-09-26T14:32:00.000Z'), user('u3', '2026-09-28T09:00:00.000Z')]
@@ -875,6 +907,7 @@ describe('SessionParser — a branch', () => {
       'sessionId', 'parentSessionId', 'filePath', 'parentFilePath', 'fileSize', 'mtime',
       'entrypoint', 'project', 'gitBranch', 'version',
       'summary', 'aiTitle', 'customTitle', 'agentName', 'tag', 'experiment', 'forkedFrom', 'forkedAt',
+      'startedByHuman', // read past the copies, from the branch's own first prompt
     ])
   })
 })

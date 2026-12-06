@@ -248,16 +248,20 @@
 
 .experiment-badge { color: #c084fc; }
 
-/* 18px line height keeps it on the label's line */
+/* 18px line height keeps it on the label's line, and its icon on the second's */
 .session-row-time {
   grid-area: time;
   width: 24px;
-  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   font-family: var(--font-mono), monospace;
   font-size: 10px;
   line-height: 18px;
   color: var(--text-faint);
   white-space: nowrap;
+
+  & .human-badge { display: flex; align-items: center; height: 18px; color: var(--text-dim); }
 }
 
 .session-row-stats {

@@ -153,6 +153,7 @@ export default function SessionSummary({ meta, items, turns, events, instruction
           {meta.tag && <Field label="Tag" value={meta.tag} mono />}
           <Field label="Git branch" value={meta.gitBranch || '—'} mono />
           <Field label="Source" value={meta.source || meta.entrypoint || '—'} />
+          {meta.startedByHuman && <Field label="Started by" value="human" />}
           {meta.hasScheduledTask && <Field label="Scheduled" value="yes" />}
           {meta.experiment && <Field label="Anthropic experiment" value={<span data-tooltip-content={EXPERIMENT_TIP}>yes</span>} />}
           <Field label="CLI version" value={meta.version || '—'} mono />
