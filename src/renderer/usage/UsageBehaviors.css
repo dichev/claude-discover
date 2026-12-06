@@ -1,10 +1,20 @@
 .usage-behaviors {
-  width: min(960px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(720px, 100%);
   margin-bottom: auto; /* at the top of the pane, not centred, so opening the fix prompt grows it downwards instead of shifting it up */
-  padding: 24px;
+  padding: 56px 40px 32px;
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.45;
   text-align: left; /* the empty pane centers its text */
+
+  > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
 
   h2 {
     margin: 0;
@@ -12,62 +22,133 @@
     font-weight: 500;
   }
 
-  section {
-    display: grid;
-    grid-template-columns: 2fr 1fr; /* both windows are as wide, so their columns line up */
-    align-items: start;
-    column-gap: 32px;
-    margin-top: 24px;
-
-    & + section {
-      margin-top: 40px;
-    }
-
-    > * {
-      min-width: 0; /* a long path wraps rather than break the 2:1 split */
-      overflow-wrap: anywhere;
-    }
-  }
-
-  h3 {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin: 0 0 6px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--border-strong);
-    font-size: 15px;
-    font-weight: 500;
-
-    span {
-      font-size: 12px;
-      font-weight: normal;
-    }
-  }
-
-  .ub-note {
-    margin: 0 0 8px;
-  }
-}
-
-.ub-fix {
-  grid-column: 1 / -1; /* the prompt takes both columns */
-
-  summary { /* .button-primary, as the session's Ask button */
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
+  summary {
     list-style: none;
+    cursor: pointer;
 
     &::-webkit-details-marker {
       display: none;
     }
   }
+}
+
+.ub-gray {
+  color: var(--text-faint);
+}
+
+.ub-note {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.ub-chevron {
+  transition: transform 120ms ease;
+}
+
+/* The tiles and the bullets that continue them, closer than the panel's sections */
+.ub-patterns {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ub-more {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+
+  > li > span {
+    color: var(--text);
+  }
+}
+
+/* 24h | 7 days */
+.ub-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  overflow: hidden;
+
+  button {
+    height: 28px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-faint);
+
+    &[aria-pressed="true"] {
+      background: var(--selected);
+      color: var(--text);
+    }
+  }
+}
+
+/* Three across, wrapping in a narrow pane */
+.ub-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+}
+
+.ub-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+
+  &:first-child {
+    border-color: var(--border-strong);
+
+    .ub-tile-pct {
+      color: var(--accent);
+    }
+  }
+
+  code {
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .ub-note {
+    margin-top: 6px;
+  }
+}
+
+.ub-tile-pct {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ub-tile-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ub-fix {
+  summary { /* .button-primary, as the session's Ask button; inline so only the button opens it */
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
 
   .ub-chevron {
     color: var(--text-faint);
-    transition: transform 120ms ease;
   }
 
   &[open] .ub-chevron {
@@ -75,8 +156,75 @@
   }
 
   p {
-    margin: 8px 0 6px;
+    margin: 12px 0 6px;
   }
+}
+
+/* The last bullet, opening below itself */
+.ub-details {
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-faint);
+    font-size: 12px;
+
+    &:hover {
+      color: var(--text);
+    }
+  }
+
+  .ub-chevron {
+    transform: rotate(-90deg);
+  }
+
+  &[open] .ub-chevron {
+    transform: none;
+  }
+
+  > p {
+    margin: 10px 0 14px;
+  }
+
+  > .ub-footer {
+    margin: 20px 0 0;
+    line-height: 1.5;
+  }
+}
+
+.ub-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); /* 4 across the panel's full 640px, fewer when narrower */
+  gap: 16px 24px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Name on the left, share on the right */
+.ub-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 2px 12px;
+
+  > span {
+    overflow-wrap: anywhere;
+  }
+
+  > .ub-gray {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ub-label {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .ub-fix-message {
@@ -114,77 +262,4 @@
       color: var(--text);
     }
   }
-}
-
-.ub-gray {
-  color: var(--text-faint);
-}
-
-/* Secondary to the patterns, so smaller and denser */
-.ub-top {
-  display: grid;
-  gap: 14px;
-  padding-left: 20px;
-  border-left: 1px solid var(--border);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-/* Name on the left, share on the right */
-.ub-source {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-
-  > .ub-label {
-    grid-column: 1 / -1;
-  }
-
-  > .ub-gray {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-/* A column's section title; small caps, unlike the grey tips */
-.ub-label {
-  margin-bottom: 4px;
-  color: var(--text-faint);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ub-row {
-  margin-bottom: 16px;
-
-  > .ub-gray {
-    line-height: 1.35;
-  }
-}
-
-/* Name on the left, share on the right */
-.ub-share {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ub-pct {
-  color: var(--accent);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.ub-meter {
-  height: 2px;
-  margin: 4px 0 5px;
-  border-radius: 1px;
-  background: linear-gradient(to right, var(--accent) var(--pct), var(--border) var(--pct));
-}
-
-.ub-untipped {
-  --accent: var(--text-faint); /* greys its share and meter */
-  color: var(--text-faint);
 }
