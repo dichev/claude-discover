@@ -134,6 +134,8 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 51px;
   --dot: var(--text-faint); /* on the row, so the pin that takes the dot's place shares it */
+  /* A colored project's stripe down the row's left edge (projectColors); a shadow, as the background holds the branch stroke */
+  box-shadow: inset 3px 0 0 var(--project, transparent);
 
   /* A timeline after the time: a dot on the label's line (accent while active), over a track whose negative margins run it through the row's padding */
   &::before, &::after {
@@ -300,7 +302,7 @@
 
   & > * { flex: none; }
   & > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  & > * + *::before { content: ', '; }
+  & > * + *::before { content: ', '; color: var(--text-faint); font-weight: normal; } /* plain, not in the color of the tag it precedes */
   & > .fork-tag + *::before { content: '\00a0'; }
   & .subagent-tag, & .worktree-tag { font-size: inherit; }
 }
@@ -308,7 +310,7 @@
 
 /* the part of the line that gives way first when the list pane narrows; the huge factor leaves the ellipsized last item untouched until it's gone */
 .session-project {
-  color: var(--text-dim);
+  color: var(--project, var(--text-dim));
   flex: 0 1e6 auto;
   min-width: 0;
   overflow: hidden;

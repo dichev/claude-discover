@@ -14,6 +14,7 @@ import { format, parse } from 'date-fns'
 import { startOfPeriod, endOfPeriod, addPeriod } from './utils/period.js'
 import { useLocalStorage } from './utils/useLocalStorage.js'
 import { useScanProgress, resetScanProgress } from './utils/useScanProgress.js'
+import { projectColors } from './utils/projectColors.js'
 import './App.css'
 
 function filterItems(sessions, sourceFilter, projectFilter) {
@@ -83,6 +84,7 @@ export default function App() {
   }, [anchor, granularity])
 
   const dayItems = filterItems(sessions, sourceFilter, projectFilter)
+  const colors   = projectColors(sessions)
 
   // `selectedId` is a file path, or a session id when the selection came from a deep
   // link — one id can cover several transcripts, one per cwd.
@@ -169,6 +171,7 @@ export default function App() {
           <GanttChart
             dayRange={dayRange}
             sessions={dayItems.past}
+            projectColors={colors}
             onSelect={selectSession}
             selectedId={shownId}
             dayAnchor={anchor}
@@ -200,6 +203,7 @@ export default function App() {
           </header>
           <SessionList
             sessions={dayItems.past}
+            projectColors={colors}
             selectedId={shownId}
             deepLink={deepLink}
             onSelect={selectSession}

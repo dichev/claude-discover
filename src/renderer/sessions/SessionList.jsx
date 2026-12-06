@@ -29,9 +29,10 @@ const RowStats = ({ s, sortBy }) => <>
   <span className="session-row-time"><Ago at={s.lastActivityAt} /></span>
 </>
 
-// The project and model(s) that end a row's second line
-const ProjectModels = ({ s }) => <>
+// A row's second line: its project first, so rows of one project read alike, then any tags, then the model(s)
+const SecondLine = ({ s, children }) => <>
   {s.project && <span className="session-project">{projectLabel(s)}</span>}
+  {children}
   {s.models?.length > 0 && <span className="session-model">{modelsLabel(s)}</span>}
 </>
 
@@ -58,7 +59,7 @@ const Badges = ({ s, run }) => (
   </span>
 )
 
-export default function SessionList({ sessions, selectedId, deepLink, onSelect }) {
+export default function SessionList({ sessions, projectColors, selectedId, deepLink, onSelect }) {
   const selectedRef             = useRef(null)
   const [sortBy, setSortBy]     = useLocalStorage('session-list.sort', 'time')
   const [filter, setFilter]     = useState('')
@@ -90,9 +91,10 @@ export default function SessionList({ sessions, selectedId, deepLink, onSelect }
 
   const togglePin = filePath => setPinned(pinned.includes(filePath) ? pinned.filter(p => p !== filePath) : [...pinned, filePath])
 
-  const renderRows = list => list.map(({ session: s, run, runKey }, i) => {
+  const renderRows = list => list.map(({ session: s, run, runKey, top }, i) => {
     // The branch stroke runs on below a row while a run's row follows it: from the parent (its start) or within its runs
-    const branch = list[i + 1]?.runKey ? (runKey ? 'branch-below' : 'branch-start') : ''
+    const branch  = list[i + 1]?.runKey ? (runKey ? 'branch-below' : 'branch-start') : ''
+    const project = projectColors.get(top.project) ?? ''
     if (run) {
       const isCollapsed = !isOpen(runKey)
       const Chevron = isCollapsed ? ChevronRight : ChevronDown
@@ -103,7 +105,7 @@ export default function SessionList({ sessions, selectedId, deepLink, onSelect }
           type="button"
           key={runKey}
           ref={hidesSelected ? selectedRef : null}
-          className={`session-row subagent-run ${branch} ${hidesSelected ? 'selected' : ''} ${activity(summary.lastActivityAt, now)}`}
+          className={`session-row subagent-run ${branch} ${project} ${hidesSelected ? 'selected' : ''} ${activity(summary.lastActivityAt, now)}`}
           aria-expanded={!isCollapsed}
           onClick={() => toggleRun(runKey)}
         >
@@ -113,7 +115,7 @@ export default function SessionList({ sessions, selectedId, deepLink, onSelect }
             <Chevron size={14} aria-hidden="true" />
           </span>
           <span className="session-time-bottom">
-            <ProjectModels s={{ ...run[0], ...summary }} />
+            <SecondLine s={{ ...run[0], ...summary }} />
           </span>
           <Badges s={summary} run />
           <RowStats s={summary} sortBy={sortBy} />
@@ -126,7 +128,7 @@ export default function SessionList({ sessions, selectedId, deepLink, onSelect }
       <div
         key={s.filePath}
         ref={selectedId === s.filePath ? selectedRef : null}
-        className={`session-row ${branch} ${selectedId === s.filePath ? 'selected' : ''} ${runKey ? 'is-subagent-child' : ''} ${isPinRow ? 'pinned' : ''} ${linked ? 'deep-linked' : ''} ${activity(s.lastActivityAt, now)}`}
+        className={`session-row ${branch} ${project} ${selectedId === s.filePath ? 'selected' : ''} ${runKey ? 'is-subagent-child' : ''} ${isPinRow ? 'pinned' : ''} ${linked ? 'deep-linked' : ''} ${activity(s.lastActivityAt, now)}`}
         onClick={() => onSelect(selectedId === s.filePath ? null : s.filePath)}
       >
         <div className="session-label">
@@ -134,10 +136,11 @@ export default function SessionList({ sessions, selectedId, deepLink, onSelect }
         </div>
         {!runKey && <PinButton pinned={isPinRow} onToggle={() => { togglePin(s.filePath); onSelect(s.filePath) }} />}
         <div className="session-time-bottom">
-          {rowTags(s).map(t => t.text
-            ? <span key={t.key} className={t.key} data-tooltip-content={t.tip}>{t.text}</span>
-            : <span key={t.key} className={t.key} role="img" aria-label="Forked" data-tooltip-content={t.tip}><GitBranch size={12} /></span>)}
-          <ProjectModels s={s} />
+          <SecondLine s={s}>
+            {rowTags(s).map(t => t.text
+              ? <span key={t.key} className={t.key} data-tooltip-content={t.tip}>{t.text}</span>
+              : <span key={t.key} className={t.key} role="img" aria-label="Forked" data-tooltip-content={t.tip}><GitBranch size={12} /></span>)}
+          </SecondLine>
           {linked && <span className="deeplink-note">opened from deep link</span>}
         </div>
         <Badges s={s} />

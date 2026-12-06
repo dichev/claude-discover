@@ -118,7 +118,7 @@ function layoutGroups(sessions, bar, expanded) {
 }
 
 export default function GanttChart({
-  dayRange, sessions, onSelect, selectedId, dayAnchor,
+  dayRange, sessions, projectColors, onSelect, selectedId, dayAnchor,
   granularity = 'day', expanded, onToggleExpanded,
   projects, projectFilter, onSetProjectFilter,
   sourceFilter, availableSources, onToggleSourceFilter,
@@ -241,7 +241,7 @@ export default function GanttChart({
                     {g.expanded ? '▾' : '▸'}
                   </text>
                 )}
-                <text x={LABEL_X} y={g.yOffset + bar.height / 2} dominantBaseline="central" className="gantt-project">
+                <text x={LABEL_X} y={g.yOffset + bar.height / 2} dominantBaseline="central" className={`gantt-project ${projectColors.get(g.key) ?? ''}`}>
                   <title>{g.key}</title>
                   {g.projectShort}
                 </text>
