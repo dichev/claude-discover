@@ -22,8 +22,25 @@ function buildLinkComponents(basePath) {
       return <OpenLink href={href} basePath={basePath} data-tooltip-content={title} {...props}>{children}</OpenLink>
     },
     img: ({ node, title, ...props }) => <img data-tooltip-content={title} {...props} />,
+    pre: ({ node, ...props }) => {
+      const svg = svgOf(node)
+      if (!svg) return <pre {...props} />
+      return <div className="svg-block"><img className="svg-preview" src={svgDataUrl(svg)} alt="SVG preview" /><pre {...props} /></div>
+    },
   }
 }
+
+// A code block that is one whole <svg> (a raw reply gets fenced as xml) also shows as the picture it draws
+const hastText = n => n.value ?? n.children?.map(hastText).join('') ?? ''
+function svgOf(pre) {
+  const code = pre.children[0]
+  if (code?.tagName !== 'code' || !code.properties.className?.some(c => /^language-(svg|xml|html)$/.test(c))) return null
+  const text = hastText(code).trim()
+  return /^<svg[\s>][\s\S]*<\/svg>$/i.test(text) ? text : null
+}
+// An <img> never runs an SVG's scripts or loads its external refs; it does need the namespace, which models often omit
+const svgDataUrl = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+  /^<svg[^>]*\sxmlns=/i.test(svg) ? svg : svg.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"'))
 
 // react-markdown's default transform blanks `data:` URLs; inline images are safe to keep since
 // an <img> never runs script (and the CSP blocks remote ones anyway).
